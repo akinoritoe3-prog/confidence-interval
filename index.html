@@ -1,1 +1,1232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>母平均の信頼区間シミュレーター｜高校数学B 統計的な推測</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        .math-font {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        /* スライダー調整 */
+        input[type="range"] {
+            accent-color: #2563eb;
+            cursor: pointer;
+        }
+        input[type="range"].sim-slider {
+            accent-color: #7c3aed;
+        }
+    </style>
+</head>
+<body class="lg:h-screen lg:overflow-hidden flex flex-col select-none">
 
+    <!-- ヘッダーバー -->
+    <header class="bg-slate-900 text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm shrink-0">
+        <div class="flex items-center gap-3">
+            <span class="bg-blue-600 text-xs font-bold px-2 py-0.5 rounded tracking-wider">数学B 統計的な推測</span>
+            <h1 class="text-base md:text-lg font-bold tracking-tight">母平均の信頼区間シミュレーター</h1>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3 text-xs">
+            <div class="hidden sm:flex items-center gap-2 bg-slate-800 px-2.5 py-1 rounded-md border border-slate-700 text-slate-300">
+                <span>試行履歴的中率:</span>
+                <span id="header-hit-rate" class="font-mono font-bold text-emerald-400">--%</span>
+                <span id="header-hit-count" class="text-slate-400">(0/0)</span>
+            </div>
+            <button id="btn-reset-history" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer">
+                履歴リセット
+            </button>
+            <button id="btn-reset-all" class="px-3 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-bold shadow-xs transition flex items-center gap-1 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                全体リセット
+            </button>
+        </div>
+    </header>
+
+    <!-- メインダッシュボード（PCでは1画面2カラム） -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 p-2.5 min-h-0 overflow-y-auto lg:overflow-hidden">
+        
+        <!-- ==================== 左カラム：①〜③ 母集団設定・標本抽出・データ一覧 (4/12) ==================== -->
+        <section class="lg:col-span-4 flex flex-col gap-2 min-h-0 lg:h-full">
+            
+            <!-- ① 母集団の分布と母数設定 -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-2.5 shrink-0">
+                <div class="flex items-center justify-between mb-1.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                        <span class="bg-slate-800 text-white w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px]">1</span>
+                        母集団の分布と母数設定
+                    </h2>
+                </div>
+
+                <!-- 分布選択ボタン -->
+                <div class="grid grid-cols-3 gap-1.5 mb-2" role="group" aria-label="母集団の分布">
+                    <button type="button" data-dist="normal" class="dist-btn active py-1 px-2 text-xs font-bold rounded-lg border transition text-center bg-blue-600 text-white border-blue-600 shadow-xs cursor-pointer">
+                        正規分布
+                    </button>
+                    <button type="button" data-dist="uniform" class="dist-btn py-1 px-2 text-xs font-bold rounded-lg border transition text-center bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer">
+                        一様分布
+                    </button>
+                    <button type="button" data-dist="exponential" class="dist-btn py-1 px-2 text-xs font-bold rounded-lg border transition text-center bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer">
+                        指数分布(歪)
+                    </button>
+                </div>
+
+                <!-- 母平均 m と 母標準偏差 σ -->
+                <div class="space-y-1.5">
+                    <div>
+                        <div class="flex justify-between items-center text-xs mb-0.5">
+                            <label for="input-m" class="font-bold text-slate-700">母平均 <span class="math-font text-sm text-rose-600 font-bold">m</span></label>
+                            <input type="number" id="num-m" value="50" min="0" max="100" step="1" class="w-16 text-right font-mono font-bold text-xs border border-slate-300 rounded px-1.5 py-0.5 focus:outline-none focus:border-blue-500">
+                        </div>
+                        <input type="range" id="input-m" min="0" max="100" value="50" step="1" class="w-full h-1.5 bg-slate-200 rounded-lg">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center text-xs mb-0.5">
+                            <label for="input-sigma" class="font-bold text-slate-700">母標準偏差 <span class="math-font text-sm text-blue-600 font-bold">σ</span></label>
+                            <input type="number" id="num-sigma" value="10" min="1" max="30" step="0.5" class="w-16 text-right font-mono font-bold text-xs border border-slate-300 rounded px-1.5 py-0.5 focus:outline-none focus:border-blue-500">
+                        </div>
+                        <input type="range" id="input-sigma" min="1" max="30" value="10" step="0.5" class="w-full h-1.5 bg-slate-200 rounded-lg">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ② 標本の抽出設定と実行 -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-2.5 shrink-0">
+                <div class="flex items-center justify-between mb-1.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                        <span class="bg-slate-800 text-white w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px]">2</span>
+                        標本の抽出設定
+                    </h2>
+                </div>
+
+                <!-- 抽出数 n（初期値 100） -->
+                <div class="mb-2">
+                    <div class="flex justify-between items-center text-xs mb-0.5">
+                        <label for="input-n" class="font-bold text-slate-700">抽出数（標本の大きさ） <span class="math-font text-sm font-bold">n</span></label>
+                        <input type="number" id="num-n" value="100" min="5" max="500" step="1" class="w-16 text-right font-mono font-bold text-xs border border-slate-300 rounded px-1.5 py-0.5 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <input type="range" id="input-n" min="5" max="500" value="100" step="1" class="w-full h-1.5 bg-slate-200 rounded-lg">
+                </div>
+
+                <!-- 抽出ボタン＆100回連続ボタン -->
+                <div class="grid grid-cols-12 gap-1.5">
+                    <button id="btn-sample" class="col-span-8 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold py-2 px-3 rounded-lg shadow-sm transition flex items-center justify-center gap-1.5 text-sm cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        標本を抽出する
+                    </button>
+                    <button id="btn-sample-100" class="col-span-4 bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-800 font-bold py-2 px-2 rounded-lg border border-slate-300 transition flex items-center justify-center text-xs cursor-pointer" title="同じ設定で100回連続抽出します">
+                        100回連続
+                    </button>
+                </div>
+            </div>
+
+            <!-- ③ 抽出された標本データ -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-2.5 flex-1 flex flex-col min-h-[160px] overflow-hidden">
+                <div class="flex items-center justify-between mb-1.5 shrink-0">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                        <span class="bg-slate-800 text-white w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px]">3</span>
+                        抽出された標本データ
+                    </h2>
+                    <span id="sample-count-badge" class="text-[11px] font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-bold border border-slate-200">n = 100</span>
+                </div>
+
+                <!-- 標本平均と標本標準偏差 -->
+                <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
+                    <div class="bg-blue-50/90 border border-blue-200 rounded-lg px-2.5 py-1.5">
+                        <div class="text-[11px] text-blue-800 font-semibold">標本平均 <span class="math-font text-sm font-bold">X̄</span></div>
+                        <div id="stat-xbar" class="text-lg font-mono font-bold text-blue-700 leading-tight">--</div>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] text-slate-700 font-semibold">標本標準偏差 <span class="math-font text-sm font-bold">s</span></span>
+                            <span class="text-[9px] text-slate-400" title="不偏分散の平方根">不偏</span>
+                        </div>
+                        <div id="stat-s" class="text-lg font-mono font-bold text-slate-800 leading-tight">--</div>
+                    </div>
+                </div>
+
+                <!-- 実データ一覧ヘッダー -->
+                <div class="text-[11px] text-slate-600 font-medium mb-1 flex justify-between items-center shrink-0">
+                    <span>実際の抽出値一覧 (x₁, x₂, ..., xₙ)</span>
+                    <span id="stat-minmax" class="font-mono text-[10px] text-slate-500">min: -- / max: --</span>
+                </div>
+
+                <!-- 実データ一覧（縦スクロール可能） -->
+                <div id="sample-data-list" class="flex-1 min-h-[75px] overflow-y-auto bg-slate-50 border border-slate-300 rounded-lg p-1.5 font-mono text-xs text-slate-800 grid grid-cols-5 gap-1 content-start">
+                    <!-- JSでデータチップを生成 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 右カラム：④〜⑥ 分布グラフ・信頼区間・判定履歴・条件固定シミュレーション (8/12) ==================== -->
+        <section class="lg:col-span-8 flex flex-col gap-2 min-h-0 lg:h-full">
+            
+            <!-- ④ 母集団の確率密度分布と標本データの分布 -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-2.5 flex flex-col h-[27%] min-h-[145px] shrink-0">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1 shrink-0">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                        <span class="bg-slate-800 text-white w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px]">4</span>
+                        母集団の確率密度分布と標本データの分布
+                    </h2>
+                    <div class="flex items-center gap-3 text-[11px]">
+                        <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-blue-600 inline-block"></span>母集団の分布</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-sky-200 border border-sky-400 inline-block rounded-xs"></span>標本ヒストグラム</span>
+                        <span class="flex items-center gap-1 font-bold text-rose-600"><span class="w-0.5 h-3 bg-rose-600 inline-block"></span>母平均 m</span>
+                        <span class="flex items-center gap-1 font-bold text-emerald-600"><span class="w-0.5 h-3 bg-emerald-600 inline-block border-dashed"></span>標本平均 X̄</span>
+                    </div>
+                </div>
+                <div class="relative flex-1 w-full min-h-0">
+                    <canvas id="dist-canvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+
+            <!-- ⑤ 信頼度 t(%) と信頼区間・区間グラフ・直近の判定履歴(100個) -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-2.5 flex-1 flex flex-col justify-between min-h-[260px] overflow-hidden">
+                
+                <!-- 上部: 信頼度 t% コントロールバー -->
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-1.5 border-b border-slate-100 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-slate-800 text-white w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-bold">5</span>
+                        <span class="text-xs font-bold text-slate-700">信頼度 <span class="math-font text-sm">t</span> (%) :</span>
+                        <div class="flex gap-1">
+                            <button type="button" data-conf="90" class="conf-preset-btn px-2 py-0.5 text-xs font-bold rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 transition cursor-pointer">90%</button>
+                            <button type="button" data-conf="95" class="conf-preset-btn active px-2 py-0.5 text-xs font-bold rounded border border-blue-600 bg-blue-600 text-white transition cursor-pointer">95%</button>
+                            <button type="button" data-conf="99" class="conf-preset-btn px-2 py-0.5 text-xs font-bold rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 transition cursor-pointer">99%</button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-1 min-w-[180px] max-w-xs">
+                        <input type="range" id="input-conf" min="80" max="99.9" value="95" step="0.1" class="w-full h-1.5 bg-slate-200 rounded-lg">
+                        <span id="display-conf" class="font-mono font-bold text-xs text-blue-700 w-12 text-right">95.0%</span>
+                    </div>
+
+                    <div class="text-xs bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-slate-700">
+                        境界値 <span class="math-font font-bold">z</span> : <span id="display-z" class="font-mono font-bold text-slate-900">1.96</span>
+                    </div>
+                </div>
+
+                <!-- 中段レイアウト（縦幅をスリムに抑えた2カラム構成：左に信頼区間数値、右に箱ひげ図風グラフ） -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 my-1.5 h-[96px] shrink-0">
+                    <!-- 左側：信頼区間数値のみシンプルに大きく表示 -->
+                    <div class="md:col-span-5 bg-slate-50 rounded-xl px-3 py-1.5 border border-slate-200 flex flex-col justify-center">
+                        <div class="text-xs font-bold text-slate-600 mb-0.5">
+                            母平均 <span class="math-font">m</span> の信頼区間（信頼度 <span id="formula-conf">95.0</span>%）
+                        </div>
+                        <div class="text-2xl sm:text-[26px] font-mono font-bold text-slate-900 tracking-tight text-center sm:text-left leading-tight" id="ci-range-text">
+                            [ -- , -- ]
+                        </div>
+                    </div>
+
+                    <!-- 右側：数直線上の信頼区間バー（箱ひげ図風の区間グラフ＋〇/✕バッジ） -->
+                    <div class="md:col-span-7 relative h-full bg-slate-50/70 rounded-xl border border-slate-200 overflow-hidden">
+                        <canvas id="ci-canvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+
+                <!-- 下段：空いたスペースに配置する直近の判定履歴（最大100個を20列×5行で一目で目視可能） -->
+                <div class="flex-1 min-h-[115px] bg-slate-100 border border-slate-200 rounded-lg p-2 flex flex-col overflow-hidden">
+                    <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+                        <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-slate-600 inline-block"></span>
+                            直近の判定履歴（最大100回・クリックでその標本データを再現）:
+                            <span id="history-count-badge" class="font-mono text-[11px] font-normal text-slate-500">(0/100件)</span>
+                        </span>
+                        <span id="selected-history-label" class="text-[11px] font-mono font-bold text-blue-700"></span>
+                    </div>
+                    <div id="history-dots" class="flex-1 overflow-y-auto grid grid-cols-10 sm:grid-cols-20 gap-1 content-start p-0.5" style="grid-template-columns: repeat(20, minmax(0, 1fr));">
+                        <span class="col-span-full text-slate-400 text-xs py-1">抽出ボタンを押すと履歴が記録されます</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ⑥ 条件固定シミュレーション（注釈文なし） -->
+            <div class="bg-gradient-to-r from-violet-50 to-indigo-50 rounded-xl shadow-sm border border-violet-200 p-2.5 shrink-0">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-violet-700 text-white w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-bold">6</span>
+                        <h2 class="text-xs font-bold text-violet-950">
+                            条件固定シミュレーション：<span class="font-mono bg-white px-1.5 py-0.5 rounded border border-violet-200 text-violet-800">X̄, s, t</span> を固定して抽出数 <span class="math-font text-sm font-bold text-violet-700">n</span> だけ変化させる
+                        </h2>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="sim-badge" class="hidden text-[10px] font-bold bg-violet-600 text-white px-2 py-0.5 rounded-full animate-pulse">仮想 n 適用中</span>
+                        <button id="btn-reset-sim-n" class="text-xs bg-white hover:bg-violet-100 text-violet-700 font-bold px-2.5 py-1 rounded-md border border-violet-300 transition cursor-pointer">
+                            実際の抽出数 (n=<span id="actual-n-label">100</span>) に戻す
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-bold text-violet-900 shrink-0">仮想 <span class="math-font text-sm">n</span> :</span>
+                    <input type="range" id="sim-n-slider" min="5" max="1000" value="100" step="1" class="sim-slider flex-1 h-2 bg-violet-200 rounded-lg">
+                    <div class="flex items-center gap-1 shrink-0">
+                        <input type="number" id="sim-n-num" min="5" max="1000" value="100" class="w-16 text-right font-mono font-bold text-sm text-violet-900 bg-white border border-violet-300 rounded px-1.5 py-0.5 focus:outline-none focus:border-violet-600">
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        /**
+         * 高校数学B「統計的な推測」母平均の信頼区間シミュレーター
+         * ロジック・統計計算・Canvas描画・履歴再現スクリプト
+         */
+
+        // 初期設定定数
+        const DEFAULTS = {
+            distType: 'normal',
+            m: 50,
+            sigma: 10,
+            n: 100,
+            confLevel: 95.0
+        };
+
+        // アプリケーションの状態管理
+        const state = {
+            distType: DEFAULTS.distType,   // 'normal' | 'uniform' | 'exponential'
+            m: DEFAULTS.m,                 // 母平均 m
+            sigma: DEFAULTS.sigma,         // 母標準偏差 σ
+            n: DEFAULTS.n,                 // 実際の抽出数 n (初期値100)
+            simN: DEFAULTS.n,              // 仮想シミュレーション用の抽出数 n_sim
+            confLevel: DEFAULTS.confLevel, // 信頼度 t (%)
+            hasSample: false,              // 標本が抽出されているか（全体リセット時はfalse）
+            sampleData: [],                // 抽出された標本データ配列（整数）
+            xBar: 0,                       // 標本平均
+            s: 0,                          // 標本標準偏差（不偏標準偏差）
+            totalTrials: 0,                // 累計試行回数
+            totalHits: 0,                  // 累計的中回数
+            history: [],                   // 直近最大100件の履歴オブジェクト { trialNo, isInside, sampleData, n, xBar, s }
+            selectedHistoryIndex: -1       // 現在選択・表示中の履歴インデックス
+        };
+
+        // DOM要素のキャッシュ
+        const els = {
+            distBtns: document.querySelectorAll('.dist-btn'),
+            inputM: document.getElementById('input-m'),
+            numM: document.getElementById('num-m'),
+            inputSigma: document.getElementById('input-sigma'),
+            numSigma: document.getElementById('num-sigma'),
+            inputN: document.getElementById('input-n'),
+            numN: document.getElementById('num-n'),
+            btnSample: document.getElementById('btn-sample'),
+            btnSample100: document.getElementById('btn-sample-100'),
+            sampleCountBadge: document.getElementById('sample-count-badge'),
+            statXbar: document.getElementById('stat-xbar'),
+            statS: document.getElementById('stat-s'),
+            statMinmax: document.getElementById('stat-minmax'),
+            sampleDataList: document.getElementById('sample-data-list'),
+            distCanvas: document.getElementById('dist-canvas'),
+            ciCanvas: document.getElementById('ci-canvas'),
+            confPresetBtns: document.querySelectorAll('.conf-preset-btn'),
+            inputConf: document.getElementById('input-conf'),
+            displayConf: document.getElementById('display-conf'),
+            displayZ: document.getElementById('display-z'),
+            formulaConf: document.getElementById('formula-conf'),
+            ciRangeText: document.getElementById('ci-range-text'),
+            historyDots: document.getElementById('history-dots'),
+            historyCountBadge: document.getElementById('history-count-badge'),
+            selectedHistoryLabel: document.getElementById('selected-history-label'),
+            headerHitRate: document.getElementById('header-hit-rate'),
+            headerHitCount: document.getElementById('header-hit-count'),
+            btnResetHistory: document.getElementById('btn-reset-history'),
+            btnResetAll: document.getElementById('btn-reset-all'),
+            simNSlider: document.getElementById('sim-n-slider'),
+            simNNum: document.getElementById('sim-n-num'),
+            simBadge: document.getElementById('sim-badge'),
+            btnResetSimN: document.getElementById('btn-reset-sim-n'),
+            actualNLabel: document.getElementById('actual-n-label')
+        };
+
+        // ==========================================
+        // 1. 数学・統計計算ユーティリティ
+        // ==========================================
+
+        /**
+         * 標準正規分布の逆累積分布関数（Acklamのアルゴリズム）
+         */
+        function normalQuantile(p) {
+            if (p <= 0) return -Infinity;
+            if (p >= 1) return Infinity;
+            if (p === 0.5) return 0;
+
+            const a = [
+                -3.969683028665376e+01, 2.209460984245205e+02,
+                -2.759285104469687e+02, 1.383577518672690e+02,
+                -3.066479806614716e+01, 2.506628277459239e+00
+            ];
+            const b = [
+                -5.447609879822406e+01, 1.615858368580409e+02,
+                -1.556989798598866e+02, 6.680131188771972e+01,
+                -1.328068155288572e+01
+            ];
+            const c = [
+                -7.784894002430293e-03, -3.223964580411365e-01,
+                -2.400758277161838e+00, -2.549732539343734e+00,
+                4.374664141464968e+00, 2.938163982698783e+00
+            ];
+            const d = [
+                7.784695709041462e-03, 3.224671290700398e-01,
+                2.445134137142996e+00, 3.754408661907416e+00
+            ];
+
+            const pLow = 0.02425;
+            const pHigh = 1 - pLow;
+            let q, r;
+
+            if (p < pLow) {
+                q = Math.sqrt(-2 * Math.log(p));
+                return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+                       ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+            } else if (p <= pHigh) {
+                q = p - 0.5;
+                r = q * q;
+                return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+                       (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+            } else {
+                q = Math.sqrt(-2 * Math.log(1 - p));
+                return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+                        ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+            }
+        }
+
+        /**
+         * 信頼度 t (%) から両側信頼区間の境界値 z を求める
+         */
+        function getZValue(confPercent) {
+            const alpha = 1 - (confPercent / 100);
+            const p = 1 - (alpha / 2);
+            return normalQuantile(p);
+        }
+
+        /**
+         * 標準正規乱数（Box-Muller法）
+         */
+        function randNormal() {
+            let u = 0, v = 0;
+            while (u === 0) u = Math.random();
+            while (v === 0) v = Math.random();
+            return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+        }
+
+        /**
+         * 設定された分布・母平均 m・母標準偏差 σ に従う1つの乱数を生成（整数値）
+         */
+        function generateSingleRandom() {
+            const { distType, m, sigma } = state;
+            let raw = m;
+            if (distType === 'normal') {
+                raw = m + sigma * randNormal();
+            } else if (distType === 'uniform') {
+                const halfRange = Math.sqrt(3) * sigma;
+                raw = (m - halfRange) + Math.random() * (2 * halfRange);
+            } else if (distType === 'exponential') {
+                let u = 0;
+                while (u === 0) u = Math.random();
+                const expVal = -sigma * Math.log(u);
+                raw = (m - sigma) + expVal;
+            }
+            return Math.round(raw);
+        }
+
+        /**
+         * 母集団の確率密度関数 f(x) の値を返す
+         */
+        function populationPDF(x) {
+            const { distType, m, sigma } = state;
+            if (distType === 'normal') {
+                const coeff = 1 / (sigma * Math.sqrt(2 * Math.PI));
+                const exponent = -0.5 * Math.pow((x - m) / sigma, 2);
+                return coeff * Math.exp(exponent);
+            } else if (distType === 'uniform') {
+                const halfRange = Math.sqrt(3) * sigma;
+                if (x >= m - halfRange && x <= m + halfRange) {
+                    return 1 / (2 * halfRange);
+                }
+                return 0;
+            } else if (distType === 'exponential') {
+                const shift = m - sigma;
+                if (x >= shift) {
+                    return (1 / sigma) * Math.exp(-(x - shift) / sigma);
+                }
+                return 0;
+            }
+            return 0;
+        }
+
+        // ==========================================
+        // 2. 標本抽出・履歴再現・リセット処理
+        // ==========================================
+
+        /**
+         * 1回分の標本データを生成して計算する内部関数
+         */
+        function createOneSampleRecord() {
+            const n = state.n;
+            const data = new Array(n);
+            let sum = 0;
+
+            for (let i = 0; i < n; i++) {
+                const val = generateSingleRandom();
+                data[i] = val;
+                sum += val;
+            }
+
+            const xBar = sum / n;
+            let sqDiffSum = 0;
+            for (let i = 0; i < n; i++) {
+                const diff = data[i] - xBar;
+                sqDiffSum += diff * diff;
+            }
+            const s = Math.sqrt(sqDiffSum / (n - 1));
+
+            const z = getZValue(state.confLevel);
+            const margin = z * (s / Math.sqrt(n));
+            const isInside = (state.m >= xBar - margin) && (state.m <= xBar + margin);
+
+            state.totalTrials++;
+            if (isInside) state.totalHits++;
+
+            return {
+                trialNo: state.totalTrials,
+                isInside,
+                sampleData: data,
+                n,
+                xBar,
+                s
+            };
+        }
+
+        /**
+         * 標本を1回抽出して状態を更新する
+         */
+        function drawSample() {
+            const record = createOneSampleRecord();
+
+            state.history.push(record);
+            if (state.history.length > 100) {
+                state.history.shift();
+            }
+
+            applyRecordToView(record, state.history.length - 1);
+            updateHistoryUI();
+        }
+
+        /**
+         * 100回連続で抽出し、直近100回のデータをすべて履歴に保存する
+         */
+        function drawSample100Times() {
+            let lastRecord = null;
+            for (let k = 0; k < 100; k++) {
+                lastRecord = createOneSampleRecord();
+                state.history.push(lastRecord);
+                if (state.history.length > 100) {
+                    state.history.shift();
+                }
+            }
+            if (lastRecord) {
+                applyRecordToView(lastRecord, state.history.length - 1);
+            }
+            updateHistoryUI();
+        }
+
+        /**
+         * 指定された履歴レコードの標本データを画面全体に復元・再現する
+         */
+        function applyRecordToView(record, historyIdx) {
+            state.hasSample = true;
+            state.sampleData = record.sampleData;
+            state.n = record.n;
+            state.xBar = record.xBar;
+            state.s = record.s;
+            state.selectedHistoryIndex = historyIdx;
+
+            // n のスライダー・数値入力もその標本の抽出数に同期
+            els.inputN.value = record.n;
+            els.numN.value = record.n;
+
+            // 仮想 n もその標本の抽出数 n に同期リセット
+            state.simN = record.n;
+            els.simNSlider.value = record.n;
+            els.simNNum.value = record.n;
+            els.actualNLabel.textContent = record.n;
+
+            updateSampleUI();
+            updateConfidenceUI();
+            drawPopulationCanvas();
+        }
+
+        /**
+         * 全体リセット：すべての設定と履歴を初期化し、③④⑤を「未抽出状態」にする
+         */
+        function resetAllSettings() {
+            state.distType = DEFAULTS.distType;
+            state.m = DEFAULTS.m;
+            state.sigma = DEFAULTS.sigma;
+            state.n = DEFAULTS.n;
+            state.simN = DEFAULTS.n;
+            state.confLevel = DEFAULTS.confLevel;
+
+            // 未抽出状態へクリア
+            state.hasSample = false;
+            state.sampleData = [];
+            state.xBar = 0;
+            state.s = 0;
+            state.totalTrials = 0;
+            state.totalHits = 0;
+            state.history = [];
+            state.selectedHistoryIndex = -1;
+
+            // 分布ボタンの見た目リセット
+            els.distBtns.forEach(b => {
+                if (b.dataset.dist === DEFAULTS.distType) {
+                    b.className = 'dist-btn active py-1 px-2 text-xs font-bold rounded-lg border transition text-center bg-blue-600 text-white border-blue-600 shadow-xs cursor-pointer';
+                } else {
+                    b.className = 'dist-btn py-1 px-2 text-xs font-bold rounded-lg border transition text-center bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer';
+                }
+            });
+
+            // スライダーと数値入力のリセット
+            els.inputM.value = DEFAULTS.m;
+            els.numM.value = DEFAULTS.m;
+            els.inputSigma.value = DEFAULTS.sigma;
+            els.numSigma.value = DEFAULTS.sigma;
+            els.inputN.value = DEFAULTS.n;
+            els.numN.value = DEFAULTS.n;
+            els.simNSlider.value = DEFAULTS.n;
+            els.simNNum.value = DEFAULTS.n;
+            els.actualNLabel.textContent = DEFAULTS.n;
+
+            // 信頼度プリセット＆スライダーのリセット
+            els.inputConf.value = DEFAULTS.confLevel;
+            els.confPresetBtns.forEach(btn => {
+                const pVal = Number(btn.dataset.conf);
+                if (Math.abs(pVal - DEFAULTS.confLevel) < 0.05) {
+                    btn.className = 'conf-preset-btn active px-2 py-0.5 text-xs font-bold rounded border border-blue-600 bg-blue-600 text-white transition cursor-pointer';
+                } else {
+                    btn.className = 'conf-preset-btn px-2 py-0.5 text-xs font-bold rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 transition cursor-pointer';
+                }
+            });
+
+            // 未抽出状態でUIとグラフを更新
+            updateSampleUI();
+            updateConfidenceUI();
+            updateHistoryUI();
+            drawPopulationCanvas();
+        }
+
+        // ==========================================
+        // 3. UI更新関数
+        // ==========================================
+
+        /**
+         * ③ 抽出された標本データエリアの更新（未抽出時はクリア表示）
+         */
+        function updateSampleUI() {
+            const { hasSample, sampleData, xBar, s, n } = state;
+            els.sampleCountBadge.textContent = `n = ${n}`;
+
+            if (!hasSample || sampleData.length === 0) {
+                els.statXbar.textContent = '--';
+                els.statS.textContent = '--';
+                els.statMinmax.textContent = 'min: -- / max: --';
+                els.sampleDataList.innerHTML = '<div class="col-span-5 text-center text-slate-400 text-xs py-6">まだ抽出されていません</div>';
+                return;
+            }
+
+            els.statXbar.textContent = xBar.toFixed(1);
+            els.statS.textContent = s.toFixed(1);
+
+            let minVal = Infinity, maxVal = -Infinity;
+            const fragment = document.createDocumentFragment();
+            sampleData.forEach((val, idx) => {
+                if (val < minVal) minVal = val;
+                if (val > maxVal) maxVal = val;
+
+                const chip = document.createElement('div');
+                chip.className = 'bg-white border border-slate-200 rounded py-0.5 px-1 text-center font-semibold text-slate-800 shadow-2xs';
+                chip.title = `${idx + 1}番目のデータ: ${val}`;
+                chip.textContent = val;
+                fragment.appendChild(chip);
+            });
+            els.statMinmax.textContent = `min: ${minVal} / max: ${maxVal}`;
+            els.sampleDataList.innerHTML = '';
+            els.sampleDataList.appendChild(fragment);
+            els.sampleDataList.scrollTop = 0;
+        }
+
+        /**
+         * ⑤ 信頼区間数値と右側の区間グラフの更新
+         */
+        function updateConfidenceUI() {
+            const { hasSample, m, xBar, s, confLevel, n, simN } = state;
+            const z = getZValue(confLevel);
+
+            // 信頼度・境界値 z 表示（z は小数第2位まで）
+            els.displayConf.textContent = `${confLevel.toFixed(1)}%`;
+            els.formulaConf.textContent = confLevel.toFixed(1);
+            els.displayZ.textContent = z.toFixed(2);
+
+            // 仮想 n が実際の n と異なる場合のバッジ表示
+            if (hasSample && simN !== n) {
+                els.simBadge.classList.remove('hidden');
+            } else {
+                els.simBadge.classList.add('hidden');
+            }
+
+            // 未抽出状態の場合
+            if (!hasSample) {
+                els.ciRangeText.textContent = '[ -- , -- ]';
+                drawConfidenceCanvas(null, null, null);
+                return;
+            }
+
+            const activeN = simN;
+            const se = s / Math.sqrt(activeN);
+            const margin = z * se;
+            const lower = xBar - margin;
+            const upper = xBar + margin;
+
+            // 境界値は小数第2位まで表示
+            els.ciRangeText.textContent = `[ ${lower.toFixed(2)} , ${upper.toFixed(2)} ]`;
+
+            // 判定（母平均 m が信頼区間 [lower, upper] に含まれているか）
+            const isInside = (m >= lower) && (m <= upper);
+
+            // 右側の数直線区間グラフを再描画
+            drawConfidenceCanvas(lower, upper, isInside);
+        }
+
+        /**
+         * 直近の判定履歴（最大100個）と的中率の更新
+         */
+        function updateHistoryUI() {
+            const total = state.totalTrials;
+            if (total === 0 || state.history.length === 0) {
+                els.headerHitRate.textContent = '--%';
+                els.headerHitCount.textContent = '(0/0)';
+                els.historyCountBadge.textContent = '(0/100件)';
+                els.selectedHistoryLabel.textContent = '';
+                els.historyDots.innerHTML = '<span class="col-span-full text-slate-400 text-xs py-1">抽出ボタンを押すと履歴が記録されます</span>';
+                return;
+            }
+
+            const rate = (state.totalHits / total) * 100;
+            els.headerHitRate.textContent = `${rate.toFixed(1)}%`;
+            els.headerHitCount.textContent = `(${state.totalHits}/${total})`;
+            els.historyCountBadge.textContent = `(${state.history.length}/100件)`;
+
+            if (state.selectedHistoryIndex >= 0 && state.history[state.selectedHistoryIndex]) {
+                const sel = state.history[state.selectedHistoryIndex];
+                els.selectedHistoryLabel.textContent = `表示中: 第${sel.trialNo}回 (n=${sel.n}, X̄=${sel.xBar.toFixed(1)})`;
+            } else {
+                els.selectedHistoryLabel.textContent = '';
+            }
+
+            // 最大100個のクリック可能な〇/✕ボタンを20列×5行グリッドに整列描画
+            const fragment = document.createDocumentFragment();
+            state.history.forEach((rec, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isSelected = idx === state.selectedHistoryIndex;
+                btn.className = `inline-flex items-center justify-center w-full h-5 rounded-full text-[11px] font-black transition cursor-pointer ${
+                    rec.isInside
+                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                        : 'bg-rose-600 hover:bg-rose-500 text-white'
+                } ${isSelected ? 'ring-2 ring-slate-900 ring-offset-1 scale-105 z-10' : 'opacity-90 hover:opacity-100'}`;
+                btn.textContent = rec.isInside ? '〇' : '✕';
+                btn.title = `第${rec.trialNo}回 (n=${rec.n}, X̄=${rec.xBar.toFixed(1)}, s=${rec.s.toFixed(1)}) - クリックで再現`;
+
+                btn.addEventListener('click', () => {
+                    applyRecordToView(rec, idx);
+                    updateHistoryUI();
+                });
+
+                fragment.appendChild(btn);
+            });
+
+            els.historyDots.innerHTML = '';
+            els.historyDots.appendChild(fragment);
+        }
+
+        // ==========================================
+        // 4. Canvas グラフ描画関数
+        // ==========================================
+
+        /**
+         * ④ 母集団の確率密度関数と標本ヒストグラムを描画
+         */
+        function drawPopulationCanvas() {
+            const canvas = els.distCanvas;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = rect.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const padL = 36, padR = 20, padT = 16, padB = 22;
+            const plotW = W - padL - padR;
+            const plotH = H - padT - padB;
+
+            if (plotW <= 0 || plotH <= 0) return;
+
+            const { m, sigma, distType, hasSample, sampleData, xBar } = state;
+
+            const minX = Math.min(m - 4 * sigma, (distType === 'exponential' ? m - 1.5 * sigma : m - 4 * sigma));
+            const maxX = m + 4.5 * sigma;
+            const rangeX = maxX - minX;
+
+            const toCanvasX = (val) => padL + ((val - minX) / rangeX) * plotW;
+
+            let maxDensity = 0;
+            const steps = 200;
+            for (let i = 0; i <= steps; i++) {
+                const x = minX + (i / steps) * rangeX;
+                const d = populationPDF(x);
+                if (d > maxDensity) maxDensity = d;
+            }
+            if (maxDensity === 0) maxDensity = 0.1;
+            const maxY = maxDensity * 1.18;
+            const toCanvasY = (dens) => padT + plotH - (dens / maxY) * plotH;
+
+            // 1. グリッド線とX軸目盛り
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padL, padT + plotH);
+            ctx.lineTo(padL + plotW, padT + plotH);
+            ctx.stroke();
+
+            const rawStep = rangeX / 8;
+            const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+            const niceStep = Math.ceil(rawStep / mag) * mag;
+            const firstTick = Math.ceil(minX / niceStep) * niceStep;
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            for (let t = firstTick; t <= maxX; t += niceStep) {
+                const cx = toCanvasX(t);
+                ctx.beginPath();
+                ctx.moveTo(cx, padT + plotH);
+                ctx.lineTo(cx, padT + plotH + 4);
+                ctx.strokeStyle = '#94a3b8';
+                ctx.stroke();
+                ctx.fillText(Math.round(t * 10) / 10, cx, padT + plotH + 14);
+            }
+
+            // 2. 標本ヒストグラムの描画（抽出済みの場合のみ）
+            if (hasSample && sampleData.length > 0) {
+                const binCount = Math.min(24, Math.max(8, Math.ceil(Math.sqrt(sampleData.length) * 1.5)));
+                const binWidth = rangeX / binCount;
+                const bins = new Array(binCount).fill(0);
+
+                sampleData.forEach(v => {
+                    const idx = Math.floor((v - minX) / binWidth);
+                    if (idx >= 0 && idx < binCount) {
+                        bins[idx]++;
+                    }
+                });
+
+                ctx.fillStyle = 'rgba(186, 230, 253, 0.75)';
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+                ctx.lineWidth = 1;
+
+                for (let i = 0; i < binCount; i++) {
+                    if (bins[i] === 0) continue;
+                    const density = bins[i] / (sampleData.length * binWidth);
+                    const bx = toCanvasX(minX + i * binWidth);
+                    const bw = (binWidth / rangeX) * plotW;
+                    const by = toCanvasY(Math.min(density, maxY));
+                    const bh = (padT + plotH) - by;
+
+                    ctx.fillRect(bx, by, bw, bh);
+                    ctx.strokeRect(bx, by, bw, bh);
+                }
+            }
+
+            // 3. 母集団の確率密度関数（PDF）曲線を描画
+            ctx.beginPath();
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 2.5;
+            for (let i = 0; i <= steps; i++) {
+                const x = minX + (i / steps) * rangeX;
+                const y = populationPDF(x);
+                const cx = toCanvasX(x);
+                const cy = toCanvasY(y);
+                if (i === 0) ctx.moveTo(cx, cy);
+                else ctx.lineTo(cx, cy);
+            }
+            ctx.stroke();
+
+            // 4. 母平均 m の垂直ライン（赤）
+            const mx = toCanvasX(m);
+            ctx.save();
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(mx, padT);
+            ctx.lineTo(mx, padT + plotH);
+            ctx.stroke();
+
+            ctx.fillStyle = '#e11d48';
+            ctx.font = 'bold 11px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`m=${m}`, mx, padT - 4);
+            ctx.restore();
+
+            // 5. 標本平均 X̄ の垂直ライン（緑・破線、抽出済みの場合のみ）
+            if (hasSample && sampleData.length > 0) {
+                const xbx = toCanvasX(xBar);
+                ctx.save();
+                ctx.strokeStyle = '#059669';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.moveTo(xbx, padT + 8);
+                ctx.lineTo(xbx, padT + plotH);
+                ctx.stroke();
+
+                ctx.fillStyle = '#059669';
+                ctx.font = 'bold 11px "Inter", sans-serif';
+                ctx.textAlign = xBar >= m ? 'left' : 'right';
+                const labelOffset = xBar >= m ? 4 : -4;
+                ctx.fillText(`X̄=${xBar.toFixed(1)}`, xbx + labelOffset, padT + 14);
+                ctx.restore();
+            }
+        }
+
+        /**
+         * ⑤ 右側グラフ：数直線上の信頼区間バー（箱ひげ図風）と母平均 m・〇/✕バッジを描画
+         */
+        function drawConfidenceCanvas(lower, upper, isInside) {
+            const canvas = els.ciCanvas;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = rect.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const padL = 24, padR = 54; // 右側に〇/✕判定バッジ用の余白を確保
+            const plotW = W - padL - padR;
+            if (plotW <= 0) return;
+
+            const { hasSample, m, sigma, xBar } = state;
+
+            const baseSpan = hasSample
+                ? Math.max(2.2 * sigma, (upper - lower) * 1.4, Math.abs(xBar - m) * 2.4, 5)
+                : Math.max(2.5 * sigma, 10);
+            const minX = hasSample
+                ? Math.min(m - baseSpan, lower - baseSpan * 0.25)
+                : m - baseSpan;
+            const maxX = hasSample
+                ? Math.max(m + baseSpan, upper + baseSpan * 0.25)
+                : m + baseSpan;
+            const rangeX = maxX - minX;
+
+            const toX = (val) => padL + ((val - minX) / rangeX) * plotW;
+
+            const axisY = H - 18;
+            const barY = H * 0.46;
+
+            // 1. 数直線のベースラインと目盛り
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(padL, axisY);
+            ctx.lineTo(padL + plotW, axisY);
+            ctx.stroke();
+
+            const rawStep = rangeX / 6;
+            const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+            const niceStep = Math.ceil(rawStep / mag) * mag;
+            const firstTick = Math.ceil(minX / niceStep) * niceStep;
+
+            ctx.fillStyle = '#475569';
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            for (let t = firstTick; t <= maxX; t += niceStep) {
+                const cx = toX(t);
+                ctx.beginPath();
+                ctx.moveTo(cx, axisY - 3);
+                ctx.lineTo(cx, axisY + 3);
+                ctx.stroke();
+                ctx.fillText(Math.round(t * 10) / 10, cx, axisY + 13);
+            }
+
+            // 2. 母平均 m の基準線（縦の赤いライン）
+            const mx = toX(m);
+            ctx.save();
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(mx, 6);
+            ctx.lineTo(mx, axisY + 4);
+            ctx.stroke();
+
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.roundRect(mx - 28, 3, 56, 14, 4);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 9.5px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`母平均 m=${m}`, mx, 13);
+            ctx.restore();
+
+            // 未抽出時は案内テキストのみ表示
+            if (!hasSample || lower === null || upper === null) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '11px "Noto Sans JP", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('標本抽出後に信頼区間バーが表示されます', padL + plotW / 2, barY + 4);
+                return;
+            }
+
+            // 3. 信頼区間バー [lower, upper]（箱ひげ図風）の描画
+            const lx = toX(lower);
+            const ux = toX(upper);
+            const xbx = toX(xBar);
+            const barColor = isInside ? '#059669' : '#e11d48';
+            const barFill = isInside ? 'rgba(16, 185, 129, 0.22)' : 'rgba(244, 63, 94, 0.22)';
+
+            // 区間ボックス背景
+            ctx.fillStyle = barFill;
+            ctx.fillRect(lx, barY - 9, Math.max(2, ux - lx), 18);
+
+            // 水平バー
+            ctx.strokeStyle = barColor;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(lx, barY);
+            ctx.lineTo(ux, barY);
+            ctx.stroke();
+
+            // 両端の縦ヒゲ線
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(lx, barY - 9);
+            ctx.lineTo(lx, barY + 9);
+            ctx.moveTo(ux, barY - 9);
+            ctx.lineTo(ux, barY + 9);
+            ctx.stroke();
+
+            // 下限・上限の数値ラベル（小数第2位まで）
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(lower.toFixed(2), lx - 4, barY + 3);
+            ctx.textAlign = 'left';
+            ctx.fillText(upper.toFixed(2), ux + 4, barY + 3);
+
+            // 標本平均 X̄ の中心点マーカー（小数第1位まで）
+            ctx.fillStyle = '#2563eb';
+            ctx.beginPath();
+            ctx.arc(xbx, barY, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = '#1d4ed8';
+            ctx.font = 'bold 10px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`X̄=${xBar.toFixed(1)}`, xbx, barY - 11);
+
+            // 4. 右端に 〇 / ✕ の判定バッジを描画
+            const badgeCenterX = W - 26;
+            const badgeCenterY = H / 2;
+            ctx.save();
+            ctx.fillStyle = isInside ? '#d1fae5' : '#ffe4e6';
+            ctx.strokeStyle = isInside ? '#10b981' : '#f43f5e';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(badgeCenterX, badgeCenterY, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isInside ? '#059669' : '#e11d48';
+            ctx.font = '900 22px "Noto Sans JP", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(isInside ? '〇' : '✕', badgeCenterX, badgeCenterY + 1);
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 5. イベントリスナーの登録
+        // ==========================================
+
+        function bindEvents() {
+            // ① 母集団の分布選択ボタン
+            els.distBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    els.distBtns.forEach(b => {
+                        b.className = 'dist-btn py-1 px-2 text-xs font-bold rounded-lg border transition text-center bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer';
+                    });
+                    btn.className = 'dist-btn active py-1 px-2 text-xs font-bold rounded-lg border transition text-center bg-blue-600 text-white border-blue-600 shadow-xs cursor-pointer';
+                    state.distType = btn.dataset.dist;
+                    drawPopulationCanvas();
+                    updateConfidenceUI();
+                });
+            });
+
+            // ① 母平均 m の同期
+            const updateM = (val) => {
+                const clamped = Math.max(0, Math.min(100, Number(val) || 0));
+                state.m = clamped;
+                els.inputM.value = clamped;
+                els.numM.value = clamped;
+                drawPopulationCanvas();
+                updateConfidenceUI();
+            };
+            els.inputM.addEventListener('input', (e) => updateM(e.target.value));
+            els.numM.addEventListener('change', (e) => updateM(e.target.value));
+
+            // ① 母標準偏差 σ の同期
+            const updateSigma = (val) => {
+                const clamped = Math.max(1, Math.min(30, Number(val) || 10));
+                state.sigma = clamped;
+                els.inputSigma.value = clamped;
+                els.numSigma.value = clamped;
+                drawPopulationCanvas();
+                updateConfidenceUI();
+            };
+            els.inputSigma.addEventListener('input', (e) => updateSigma(e.target.value));
+            els.numSigma.addEventListener('change', (e) => updateSigma(e.target.value));
+
+            // ② 抽出数 n の同期
+            const updateN = (val) => {
+                const clamped = Math.max(5, Math.min(500, Math.round(Number(val) || 100)));
+                state.n = clamped;
+                els.inputN.value = clamped;
+                els.numN.value = clamped;
+                els.sampleCountBadge.textContent = `n = ${clamped}`;
+                els.actualNLabel.textContent = clamped;
+            };
+            els.inputN.addEventListener('input', (e) => updateN(e.target.value));
+            els.numN.addEventListener('change', (e) => updateN(e.target.value));
+
+            // ② 「標本を抽出する」ボタン & 「100回連続」ボタン
+            els.btnSample.addEventListener('click', () => drawSample());
+            els.btnSample100.addEventListener('click', () => drawSample100Times());
+
+            // 履歴リセット & 全体リセット
+            els.btnResetHistory.addEventListener('click', () => {
+                state.totalTrials = 0;
+                state.totalHits = 0;
+                state.history = [];
+                state.selectedHistoryIndex = -1;
+                updateHistoryUI();
+            });
+            els.btnResetAll.addEventListener('click', () => {
+                resetAllSettings();
+            });
+
+            // ⑤ 信頼度 t% プリセット & スライダー
+            const updateConf = (val) => {
+                const clamped = Math.max(80, Math.min(99.9, Number(val) || 95));
+                state.confLevel = clamped;
+                els.inputConf.value = clamped;
+
+                els.confPresetBtns.forEach(btn => {
+                    const pVal = Number(btn.dataset.conf);
+                    if (Math.abs(pVal - clamped) < 0.05) {
+                        btn.className = 'conf-preset-btn active px-2 py-0.5 text-xs font-bold rounded border border-blue-600 bg-blue-600 text-white transition cursor-pointer';
+                    } else {
+                        btn.className = 'conf-preset-btn px-2 py-0.5 text-xs font-bold rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 transition cursor-pointer';
+                    }
+                });
+
+                updateConfidenceUI();
+            };
+
+            els.confPresetBtns.forEach(btn => {
+                btn.addEventListener('click', () => updateConf(btn.dataset.conf));
+            });
+            els.inputConf.addEventListener('input', (e) => updateConf(e.target.value));
+
+            // ⑥ X̄, s, t 固定の仮想抽出数 n スライダー
+            const updateSimN = (val) => {
+                const clamped = Math.max(5, Math.min(1000, Math.round(Number(val) || state.n)));
+                state.simN = clamped;
+                els.simNSlider.value = clamped;
+                els.simNNum.value = clamped;
+                updateConfidenceUI();
+            };
+            els.simNSlider.addEventListener('input', (e) => updateSimN(e.target.value));
+            els.simNNum.addEventListener('change', (e) => updateSimN(e.target.value));
+
+            els.btnResetSimN.addEventListener('click', () => {
+                updateSimN(state.n);
+            });
+
+            // ウィンドウリサイズ時にCanvasを再描画
+            window.addEventListener('resize', () => {
+                drawPopulationCanvas();
+                updateConfidenceUI();
+            });
+        }
+
+        // 初期化実行（最初は1回標本を抽出した状態で起動）
+        window.addEventListener('DOMContentLoaded', () => {
+            bindEvents();
+            drawSample();
+        });
+    </script>
+</body>
+</html>
